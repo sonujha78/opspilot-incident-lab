@@ -50,3 +50,11 @@ def test_invalid_amount_and_missing_order(setup):
     client, _ = setup
     assert client.post("/orders", json={"item": "book", "amount": 0}).status_code == 422
     assert client.get("/orders/999").status_code == 404
+
+
+def test_metrics_report_queue_depth(setup):
+    client, _ = setup
+    create(client)
+    body = client.get("/metrics").text
+    assert "orders_queue_depth 1.0" in body
+    assert 'route="/orders"' in body

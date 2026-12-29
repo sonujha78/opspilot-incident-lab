@@ -1,6 +1,8 @@
 import logging
+import time
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from pydantic import BaseModel, Field
 from redis import RedisError
 from sqlalchemy import text
@@ -11,6 +13,33 @@ from .queue import QUEUE, get_redis
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("orders")
 app = FastAPI(title="Orders API")
+
+REQUESTS = Counter("http_requests_total", "HTTP requests", ["method", "route", "status"])
+LATENCY = Histogram("http_request_duration_seconds", "Request latency", ["route"])
+QUEUE_DEPTH = Gauge("orders_queue_depth", "Orders waiting for the worker")
+
+
+@app.middleware("http")
+async def record_metrics(request: Request, call_next):
+    start, status = time.perf_counter(), 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        if route != "/metrics":
+            REQUESTS.labels(request.method, route, str(status)).inc()
+            LATENCY.labels(route).observe(time.perf_counter() - start)
+
+
+@app.get("/metrics")
+def metrics(queue=Depends(get_redis)):
+    try:
+        QUEUE_DEPTH.set(queue.llen(QUEUE))
+    except RedisError:
+        QUEUE_DEPTH.set(float("nan"))
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 class OrderIn(BaseModel):

@@ -1,4 +1,6 @@
 name: opspilot
+include:
+  - compose.observability.yaml
 
 x-env: &env
   DATABASE_URL: postgresql+psycopg://opspilot:${POSTGRES_PASSWORD:?set it in deploy/.env}@postgres:5432/opspilot
