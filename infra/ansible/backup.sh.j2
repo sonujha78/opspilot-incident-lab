@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+out="{{ backup_dir }}/opspilot-$(date +%F-%H%M%S).sql.gz"
+docker compose -f "{{ repo_dir }}/deploy/compose.yaml" exec -T postgres \
+  pg_dump -U opspilot opspilot | gzip > "$out.tmp"
+mv "$out.tmp" "$out"
+find "{{ backup_dir }}" -name 'opspilot-*.sql.gz' -mtime +7 -delete
+echo "backup written: $out"

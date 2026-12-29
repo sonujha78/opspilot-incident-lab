@@ -1,0 +1,26 @@
+- name: Configure database backups
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    backup_dir: "{{ lookup('env', 'HOME') }}/opspilot-backups"
+    repo_dir: "{{ playbook_dir | dirname | dirname }}"
+  tasks:
+    - name: Create backup directory
+      ansible.builtin.file:
+        path: "{{ backup_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Install backup script
+      ansible.builtin.template:
+        src: backup.sh.j2
+        dest: "{{ backup_dir }}/backup.sh"
+        mode: "0700"
+
+    - name: Schedule daily backup
+      ansible.builtin.cron:
+        name: opspilot-backup
+        hour: "2"
+        minute: "0"
+        job: "{{ backup_dir }}/backup.sh >> {{ backup_dir }}/backup.log 2>&1"
