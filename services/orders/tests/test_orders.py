@@ -34,15 +34,17 @@ def test_order_is_queued_and_paid(setup):
     assert client.get(f"/orders/{order_id}").json()["status"] == "paid"
 
 
-def test_order_fails_after_three_attempts(setup):
+def test_order_retries_with_backoff_then_fails(setup):
     client, queue = setup
     order_id = create(client)
 
     def broken(order):
         raise httpx.ConnectError("payment down")
 
-    for _ in range(3):
-        process(order_id, queue, pay=broken)
+    waits = []
+    for _ in range(5):
+        process(order_id, queue, pay=broken, wait=waits.append)
+    assert waits == [2, 4, 8, 16]
     assert client.get(f"/orders/{order_id}").json()["status"] == "failed"
 
 

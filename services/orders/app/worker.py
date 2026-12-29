@@ -10,7 +10,7 @@ from .queue import QUEUE, get_redis
 
 log = logging.getLogger("worker")
 PAYMENT_URL = os.getenv("PAYMENT_URL", "http://localhost:8001")
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 5
 
 
 def charge(order):
@@ -20,7 +20,7 @@ def charge(order):
     response.raise_for_status()
 
 
-def process(order_id, queue, pay=charge):
+def process(order_id, queue, pay=charge, wait=time.sleep):
     with SessionLocal() as session:
         order = session.get(Order, order_id)
         if order is None or order.status != "pending":
@@ -32,6 +32,7 @@ def process(order_id, queue, pay=charge):
             attempts = queue.incr(f"orders:attempts:{order_id}")
             log.warning("payment failed order_id=%s attempt=%s error=%s", order_id, attempts, error)
             if attempts < MAX_ATTEMPTS:
+                wait(2**attempts)  # 2, 4, 8, 16 seconds
                 queue.rpush(QUEUE, order_id)
                 return
             order.status = "failed"
