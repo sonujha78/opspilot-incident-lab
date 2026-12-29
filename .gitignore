@@ -13,3 +13,4 @@ backups/
 *.key
 *.db
 deploy/nginx/active.conf
+docs/reports/

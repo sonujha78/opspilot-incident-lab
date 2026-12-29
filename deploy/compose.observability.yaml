@@ -7,6 +7,7 @@ services:
     restart: unless-stopped
 
   loki:
+    ports: ["127.0.0.1:3100:3100"]
     image: grafana/loki:3.7.8
     user: "0"  # lab shortcut so Loki can write to the volume
     command: ["-config.file=/etc/loki/config.yaml"]
