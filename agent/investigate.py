@@ -17,7 +17,7 @@ COMPOSE = ["docker", "compose", "-f", "deploy/compose.yaml"]
 BOOKS = {"HighErrorRate": "high-error-rate", "QueueBacklog": "queue-backlog", "RedisUnreachable": "redis-unreachable"}
 QUERIES = {
     "queue_depth": "max(orders_queue_depth)",
-    "error_ratio": 'sum(rate(http_requests_total{route=~"/orders.*",status=~"5.."}[2m])) / sum(rate(http_requests_total{route=~"/orders.*"}[2m]))',
+    "error_ratio": '(sum(rate(http_requests_total{route=~"/orders.*",status=~"5.."}[2m])) or vector(0)) / sum(rate(http_requests_total{route=~"/orders.*"}[2m]))',
     "p95_latency_seconds": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[2m])))",
 }
 
