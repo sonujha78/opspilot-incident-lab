@@ -1,0 +1,4 @@
+-r services/orders/requirements.txt
+-r services/payment/requirements.txt
+pytest
+fakeredis
