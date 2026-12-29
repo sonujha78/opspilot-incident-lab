@@ -1,4 +1,21 @@
 services:
+  loki:
+    image: grafana/loki:3.7.8
+    user: "0"  # lab shortcut so Loki can write to the volume
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ../observability/loki.yaml:/etc/loki/config.yaml:ro
+      - loki:/loki
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.22.1
+    command: ["run", "/etc/alloy/config.alloy"]
+    volumes:
+      - ../observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.15.1
     volumes:
@@ -19,5 +36,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  loki: {external: true, name: opspilot_loki}
   prometheus: {external: true, name: opspilot_prometheus}
   grafana: {external: true, name: opspilot_grafana}
