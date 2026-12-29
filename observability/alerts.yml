@@ -1,0 +1,18 @@
+groups:
+  - name: orders
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{route=~"/orders.*",status=~"5.."}[1m])) / sum(rate(http_requests_total{route=~"/orders.*"}[1m])) > 0.05
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "More than 5% of order requests are failing", runbook: runbooks/high-error-rate.md}
+      - alert: QueueBacklog
+        expr: max(orders_queue_depth) > 20
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "Orders are piling up in the queue", runbook: runbooks/queue-backlog.md}
+      - alert: RedisUnreachable
+        expr: max(orders_queue_depth != orders_queue_depth) by (job)
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Orders API cannot reach Redis", runbook: runbooks/redis-unreachable.md}

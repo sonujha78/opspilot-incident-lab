@@ -1,4 +1,11 @@
 services:
+  alertmanager:
+    image: prom/alertmanager:v0.34.2
+    volumes:
+      - ../observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports: ["127.0.0.1:9093:9093"]
+    restart: unless-stopped
+
   loki:
     image: grafana/loki:3.7.8
     user: "0"  # lab shortcut so Loki can write to the volume
@@ -20,6 +27,7 @@ services:
     image: prom/prometheus:v3.15.1
     volumes:
       - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus:/prometheus
     ports: ["127.0.0.1:9090:9090"]
     restart: unless-stopped
