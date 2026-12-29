@@ -44,7 +44,7 @@ def main():
     queue = get_redis()
     while True:
         try:
-            item = queue.blpop(QUEUE, timeout=5)
+            item = queue.blpop(QUEUE, timeout=2)
             if item:
                 process(int(item[1]), queue)
         except RedisError:
