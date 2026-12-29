@@ -1,0 +1,70 @@
+name: opspilot
+
+x-orders: &orders
+  pull_policy: never
+  image: opspilot-orders:local
+  environment:
+    DATABASE_URL: postgresql+psycopg://opspilot:${POSTGRES_PASSWORD:?set it in deploy/.env}@postgres:5432/opspilot
+    REDIS_URL: redis://redis:6379/0
+    PAYMENT_URL: http://payment:8001
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: opspilot
+      POSTGRES_DB: opspilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "opspilot"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    build: ../services/orders
+    <<: *orders
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  orders:
+    <<: *orders
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 10s
+      retries: 5
+    restart: unless-stopped
+
+  worker:
+    <<: *orders
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      payment: {condition: service_started}
+    restart: unless-stopped
+
+  payment:
+    build: ../services/payment
+    environment:
+      DELAY_SECONDS: ${DELAY_SECONDS:-0}
+      FAILURE_RATE: ${FAILURE_RATE:-0}
+    restart: unless-stopped
+
+volumes:
+  pgdata:
