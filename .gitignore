@@ -12,3 +12,4 @@ backups/
 *.pem
 *.key
 *.db
+deploy/nginx/active.conf
